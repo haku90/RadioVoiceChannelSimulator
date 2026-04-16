@@ -8,7 +8,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
         # general
         "title": "Radio Voice Channel Simulator",
-        "phase_caption": "Phase 1+ — FM / AM / SSB + multipath scenarios + AWGN",
         "language_label": "Language / Język",
         # sidebar headers
         "parameters": "Parameters",
@@ -107,7 +106,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "pl": {
         # general
         "title": "Symulator radiowego kanału głosowego",
-        "phase_caption": "Faza 1+ — FM / AM / SSB + scenariusze wielodrogowości + AWGN",
         "language_label": "Language / Język",
         # sidebar headers
         "parameters": "Parametry",

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import numpy as np
 import plotly.graph_objects as go
@@ -16,7 +17,13 @@ from app.dsp.source import load_wav
 from app.dsp.transmitter import AMModulator, FMModulator, SSBModulator
 from app.i18n import LANGUAGES, t
 
-st.set_page_config(page_title="Radio Voice Channel Simulator", layout="wide")
+FAVICON_PATH = Path(__file__).parent / "assets" / "radio_waves.svg"
+
+st.set_page_config(
+    page_title="Radio Voice Channel Simulator",
+    page_icon=str(FAVICON_PATH),
+    layout="wide",
+)
 
 # Language selector — first thing in the sidebar
 lang = st.sidebar.selectbox(
@@ -27,8 +34,51 @@ lang = st.sidebar.selectbox(
     key="lang",
 )
 
+# Streamlit's built-in file uploader text is not translatable via API, so override via CSS
+# when the user picks Polish. Selectors target data-testid attributes that are stable
+# across recent Streamlit versions.
+if lang == "pl":
+    st.markdown(
+        """
+        <style>
+        [data-testid="stFileUploaderDropzoneInstructions"] > div > span {
+            visibility: hidden;
+            position: relative;
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] > div > span::after {
+            content: "Przeciągnij i upuść plik tutaj";
+            visibility: visible;
+            position: absolute;
+            left: 0;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] small {
+            visibility: hidden;
+            position: relative;
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] small::after {
+            content: "Limit 200 MB na plik • WAV";
+            visibility: visible;
+            position: absolute;
+            left: 0;
+            white-space: nowrap;
+        }
+        [data-testid="stFileUploader"] button {
+            font-size: 0 !important;
+        }
+        [data-testid="stFileUploader"] button::after {
+            content: "Wybierz plik";
+            font-size: 0.875rem;
+            font-weight: 500;
+            display: inline-block;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
 st.title(t("title", lang))
-st.caption(t("phase_caption", lang))
 
 MODES = ("NFM", "WFM", "AM", "SSB-USB", "SSB-LSB")
 
