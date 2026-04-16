@@ -7,6 +7,7 @@ import numpy as np
 import plotly.graph_objects as go
 import soundfile as sf
 import streamlit as st
+import streamlit.components.v1 as components
 from scipy import signal as sps
 
 from app.dsp.channel import AWGNChannel, BANDS, MultipathChannel
@@ -34,48 +35,42 @@ lang = st.sidebar.selectbox(
     key="lang",
 )
 
-# Streamlit's built-in file uploader text is not translatable via API, so override via CSS
-# when the user picks Polish. Selectors target data-testid attributes that are stable
-# across recent Streamlit versions.
+# Streamlit's built-in file uploader text is not translatable via API. Inject a tiny
+# component that patches parent-document text nodes from inside an iframe. Same-origin,
+# so window.parent.document is accessible.
 if lang == "pl":
-    st.markdown(
+    components.html(
         """
-        <style>
-        [data-testid="stFileUploaderDropzoneInstructions"] > div > span {
-            visibility: hidden;
-            position: relative;
-        }
-        [data-testid="stFileUploaderDropzoneInstructions"] > div > span::after {
-            content: "Przeciągnij i upuść plik tutaj";
-            visibility: visible;
-            position: absolute;
-            left: 0;
-            white-space: nowrap;
-            font-weight: 600;
-        }
-        [data-testid="stFileUploaderDropzoneInstructions"] small {
-            visibility: hidden;
-            position: relative;
-        }
-        [data-testid="stFileUploaderDropzoneInstructions"] small::after {
-            content: "Limit 200 MB na plik • WAV";
-            visibility: visible;
-            position: absolute;
-            left: 0;
-            white-space: nowrap;
-        }
-        [data-testid="stFileUploader"] button {
-            font-size: 0 !important;
-        }
-        [data-testid="stFileUploader"] button::after {
-            content: "Wybierz plik";
-            font-size: 0.875rem;
-            font-weight: 500;
-            display: inline-block;
-        }
-        </style>
+        <script>
+        (function () {
+            const doc = window.parent.document;
+            const map = [
+                ["Drag and drop file here", "Przeciągnij i upuść plik tutaj"],
+                ["Drag and drop files here", "Przeciągnij i upuść pliki tutaj"],
+                ["Limit 200MB per file", "Limit 200 MB na plik"],
+                ["Upload", "Wybierz plik"],
+                ["Browse files", "Wybierz plik"],
+            ];
+            const walk = () => {
+                const root = doc.querySelector('[data-testid="stFileUploader"]');
+                if (!root) return;
+                const w = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                let n;
+                while ((n = w.nextNode())) {
+                    for (const [en, pl] of map) {
+                        if (n.nodeValue.includes(en)) {
+                            n.nodeValue = n.nodeValue.replace(en, pl);
+                        }
+                    }
+                }
+            };
+            walk();
+            const obs = new MutationObserver(walk);
+            obs.observe(doc.body, { childList: true, subtree: true, characterData: true });
+        })();
+        </script>
         """,
-        unsafe_allow_html=True,
+        height=0,
     )
 
 st.title(t("title", lang))
