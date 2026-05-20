@@ -35,7 +35,30 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
             "Used for multipath phase calculation — bounded to the selected band."
         ),
         "channel_snr": "Channel SNR [dB]",
+        "mobility": "Mobility (TX/RX speed)",
+        "mobility_stationary": "Stationary",
+        "mobility_help": (
+            "Platform speed used for Doppler: fd = v/c · fc. "
+            "Combined in RMS with the scenario's residual scatterer Doppler."
+        ),
         "rng_seed": "RNG seed",
+        # tx / rx shaping
+        "preemphasis": "Pre-emphasis τ [µs]",
+        "preemphasis_help": (
+            "TX high-frequency boost (0 = off). Standard NBFM voice: 750 µs. "
+            "Matched to RX de-emphasis, voice stays flat and treble noise is reduced."
+        ),
+        "deemphasis": "De-emphasis τ [µs]",
+        "deemphasis_help": (
+            "RX high-frequency cut (0 = off). Flattens the parabolic FM-demod "
+            "noise spectrum so hiss sits below voice. Match to TX pre-emphasis."
+        ),
+        "squelch": "Squelch (HF-noise RMS)",
+        "squelch_help": (
+            "Noise-detect squelch — measures demodulator noise above the voice "
+            "band (4–8 kHz) and mutes when it exceeds this RMS. 0 = off. "
+            "Typical open points: ≈0.25 at SNR 20 dB, 0.35 at 10 dB, 0.6 at 6 dB."
+        ),
         # receiver
         "audio_lpf": "Audio LPF cutoff [Hz]",
         # main
@@ -133,7 +156,30 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
             "Używana do wyliczenia fazy multipathu — ograniczona do wybranego pasma."
         ),
         "channel_snr": "SNR kanału [dB]",
+        "mobility": "Mobilność (prędkość TX/RX)",
+        "mobility_stationary": "Stacjonarnie",
+        "mobility_help": (
+            "Prędkość platformy dla Dopplera: fd = v/c · fc. "
+            "Sumowana RMS z resztkowym Dopplerem scenariusza od ruchu rozpraszaczy."
+        ),
         "rng_seed": "Ziarno RNG",
+        # tx / rx shaping
+        "preemphasis": "Pre-emfaza τ [µs]",
+        "preemphasis_help": (
+            "Podbicie HF na TX (0 = wyłączone). Standard NBFM głos: 750 µs. "
+            "Dopasowane do de-emfazy na RX — głos zostaje płaski, szum w treble spada."
+        ),
+        "deemphasis": "De-emfaza τ [µs]",
+        "deemphasis_help": (
+            "Tłumienie HF na RX (0 = wyłączone). Spłaszcza trójkątne widmo szumu "
+            "po demodulacji FM, żeby syk leżał pod głosem. Dopasuj do pre-emfazy TX."
+        ),
+        "squelch": "Squelch (RMS szumu HF)",
+        "squelch_help": (
+            "Squelch z detekcją szumu — mierzy szum demodulatora nad pasmem "
+            "głosu (4–8 kHz) i wycisza gdy RMS przekroczy próg. 0 = wyłączony. "
+            "Typowe punkty otwarcia: ≈0.25 dla SNR 20 dB, 0.35 dla 10 dB, 0.6 dla 6 dB."
+        ),
         # receiver
         "audio_lpf": "Częstotliwość odcięcia LPF audio [Hz]",
         # main

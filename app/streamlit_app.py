@@ -10,7 +10,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from scipy import signal as sps
 
-from app.dsp.channel import AWGNChannel, BANDS, MultipathChannel
+from app.dsp.channel import AWGNChannel, BANDS, MultipathChannel, mobility_doppler_hz
 from app.dsp.metrics import measure_output_snr, measure_signal_gain_db, signal_rms
 from app.dsp.pipeline import Pipeline
 from app.dsp.receiver import AMDemodulator, FMDemodulator, SSBDemodulator
@@ -106,6 +106,15 @@ with st.sidebar:
     elif mode == "AM":
         am_index = st.slider(t("am_index", lang), 0.1, 1.0, 0.7, step=0.05)
 
+    if mode in ("NFM", "WFM"):
+        preemphasis_us = st.slider(
+            t("preemphasis", lang),
+            0, 1000, 750, step=50,
+            help=t("preemphasis_help", lang),
+        )
+    else:
+        preemphasis_us = 0
+
     st.subheader(t("channel", lang))
     band_name = st.selectbox(t("frequency_band", lang), list(BANDS.keys()), index=1)
     band = BANDS[band_name]
@@ -120,6 +129,8 @@ with st.sidebar:
     )
     st.caption(t(f"scenario_desc_{scenario_name}", lang))
 
+    _profile = band.scenarios[scenario_name]
+
     fc_min_mhz = band.carrier_range_hz[0] / 1e6
     fc_max_mhz = band.carrier_range_hz[1] / 1e6
     fc_default_mhz = band.carrier_default_hz / 1e6
@@ -132,17 +143,66 @@ with st.sidebar:
         help=t("virtual_carrier_help", lang),
         key=f"fc_{band.name}",
     )
+
+    MOBILITY_KMH = [0, 3, 30, 60, 120]
+    velocity_kmh = st.select_slider(
+        t("mobility", lang),
+        options=MOBILITY_KMH,
+        value=0,
+        format_func=lambda v: t("mobility_stationary", lang) if v == 0 else f"{v} km/h",
+        help=t("mobility_help", lang),
+    )
+
+    _fd_mob = mobility_doppler_hz(velocity_kmh, float(virtual_carrier_mhz) * 1e6)
+    _fd_eff = float(np.sqrt(_fd_mob ** 2 + _profile.scatterer_doppler_hz ** 2))
+    if np.isposinf(_profile.k_factor_db):
+        _k_str = "∞ (LOS)"
+    elif np.isneginf(_profile.k_factor_db):
+        _k_str = "−∞ (Rayleigh)"
+    else:
+        _k_str = f"{_profile.k_factor_db:.0f} dB"
+    if _fd_eff > 0:
+        st.caption(
+            f"fd = {_fd_eff:.2f} Hz "
+            f"(mob {_fd_mob:.2f} + env {_profile.scatterer_doppler_hz:.2f}) · "
+            f"K = {_k_str}"
+        )
+    else:
+        st.caption(f"Static channel · K = {_k_str}")
+
     snr_db = st.slider(t("channel_snr", lang), -20, 40, 15)
     seed = st.number_input(t("rng_seed", lang), value=42, step=1)
 
     st.subheader(t("receiver", lang))
     audio_lpf = st.slider(t("audio_lpf", lang), 1000, 8000, 3400, step=100)
+    if mode in ("NFM", "WFM"):
+        deemphasis_us = st.slider(
+            t("deemphasis", lang),
+            0, 1000, 750, step=50,
+            help=t("deemphasis_help", lang),
+        )
+        squelch = st.slider(
+            t("squelch", lang),
+            0.0, 1.5, 0.0, step=0.05,
+            help=t("squelch_help", lang),
+        )
+    else:
+        deemphasis_us = 0
+        squelch = 0.0
 
 
 def build_pipeline() -> Pipeline:
     if mode in ("NFM", "WFM"):
-        tx = FMModulator(freq_deviation_hz=freq_dev)
-        rx = FMDemodulator(freq_deviation_hz=freq_dev, audio_lpf_hz=audio_lpf)
+        tx = FMModulator(
+            freq_deviation_hz=freq_dev,
+            preemphasis_us=float(preemphasis_us),
+        )
+        rx = FMDemodulator(
+            freq_deviation_hz=freq_dev,
+            audio_lpf_hz=audio_lpf,
+            deemphasis_us=float(deemphasis_us),
+            squelch_threshold=float(squelch),
+        )
     elif mode == "AM":
         tx = AMModulator(modulation_index=am_index)
         rx = AMDemodulator(modulation_index=am_index, audio_lpf_hz=audio_lpf)
@@ -161,6 +221,8 @@ def build_pipeline() -> Pipeline:
                 band_name=band_name,
                 scenario_name=scenario_name,
                 virtual_carrier_hz=float(virtual_carrier_mhz) * 1e6,
+                velocity_kmh=float(velocity_kmh),
+                seed=int(seed),
             ),
             AWGNChannel(snr_db=snr_db, seed=int(seed)),
             rx,
