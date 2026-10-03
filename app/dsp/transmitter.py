@@ -20,15 +20,28 @@ class FMModulator(Block):
 
     name = "FM Modulator"
 
-    def __init__(self, freq_deviation_hz: float = 2500.0, preemphasis_us: float = 0.0):
+    def __init__(
+        self,
+        freq_deviation_hz: float = 2500.0,
+        preemphasis_us: float = 0.0,
+        limiter_drive_db: float = 6.0,
+    ):
         self.freq_deviation_hz = float(freq_deviation_hz)
         self.preemphasis_us = float(preemphasis_us)
+        self.limiter_drive_db = float(limiter_drive_db)
 
     def process(self, x: np.ndarray, sr: int) -> np.ndarray:
         x = np.asarray(x, dtype=np.float32)
         if self.preemphasis_us > 0:
+            # Pre-emphasis boosts HF by up to ~34 dB, so the raw output would be clipped
+            # on ~10% of samples (STOI ceiling ~0.95 even without noise). A real
+            # transmitter sets the mic gain so the limiter only catches peaks: restore
+            # the input RMS, then drive the limiter by limiter_drive_db (6 dB ≈ a few %
+            # of samples limited), then hard-limit so peak deviation stays bounded.
+            rms_in = float(np.sqrt(np.mean(x ** 2))) or 1.0
             x = _preemphasis(x, sr, self.preemphasis_us * 1e-6)
-            # Hard-clip peaks to keep within [-1, 1] so peak deviation stays bounded.
+            rms_pre = float(np.sqrt(np.mean(x ** 2))) or 1.0
+            x = x * (rms_in / rms_pre) * 10 ** (self.limiter_drive_db / 20)
             x = np.clip(x, -1.0, 1.0)
         phase = 2.0 * np.pi * self.freq_deviation_hz / sr * np.cumsum(x)
         return np.exp(1j * phase).astype(np.complex64)

@@ -82,6 +82,34 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "tab_waveform": "Waveform",
         "tab_fft": "FFT (input vs output)",
         "tab_spectrogram": "Spectrogram",
+        "tab_sweep": "SNR sweep",
+        "use_sample": "…or use the built-in Polish speech sample (synthetic voice, CC0)",
+        "sample_caption": "Built-in sample: synthetic Polish speech (Piper TTS, CC0 voice), 9 s, 16 kHz.",
+        # STOI / sweep
+        "stoi": "STOI",
+        "stoi_help": (
+            "Short-Time Objective Intelligibility (0-1): predicted speech "
+            "intelligibility of the output vs. the clean input. ~0.9+ excellent, "
+            "~0.75 good, ~0.6 fair, <0.5 mostly unintelligible."
+        ),
+        "sweep_intro": (
+            "Runs the current channel for a range of SNR values and plots "
+            "intelligibility (STOI) and output SNR. Compare modes under the same channel."
+        ),
+        "sweep_modes": "Modes to compare",
+        "sweep_range": "SNR range [dB]",
+        "sweep_step": "Step [dB]",
+        "sweep_run": "Run sweep",
+        "sweep_running": "Simulating {n} runs...",
+        "sweep_stoi_axis": "STOI",
+        "sweep_snr_axis": "Channel SNR [dB]",
+        "sweep_out_snr_axis": "Output SNR (est.) [dB]",
+        "sweep_current": "current settings",
+        "sweep_note": (
+            "Each point is one run of the full chain on the uploaded audio with the "
+            "selected channel; modulation parameters are the sidebar values "
+            "(deviation, AM index, emphasis, LPF)."
+        ),
         # waveform
         "normalize_label": "Normalize each waveform to its peak",
         "normalize_help": (
@@ -203,6 +231,34 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "tab_waveform": "Przebieg",
         "tab_fft": "FFT (wejście vs wyjście)",
         "tab_spectrogram": "Spektrogram",
+        "tab_sweep": "Przemiatanie SNR",
+        "use_sample": "…albo użyj wbudowanej próbki mowy po polsku (głos syntetyczny, CC0)",
+        "sample_caption": "Wbudowana próbka: syntetyczna mowa polska (Piper TTS, głos CC0), 9 s, 16 kHz.",
+        # STOI / sweep
+        "stoi": "STOI",
+        "stoi_help": (
+            "Short-Time Objective Intelligibility (0-1): przewidywana zrozumiałość "
+            "mowy na wyjściu względem czystego wejścia. ~0,9+ doskonała, "
+            "~0,75 dobra, ~0,6 dostateczna, <0,5 w większości niezrozumiała."
+        ),
+        "sweep_intro": (
+            "Przepuszcza nagranie przez bieżący kanał dla zakresu SNR i rysuje "
+            "zrozumiałość (STOI) oraz SNR wyjścia. Porównaj modulacje w tym samym kanale."
+        ),
+        "sweep_modes": "Modulacje do porównania",
+        "sweep_range": "Zakres SNR [dB]",
+        "sweep_step": "Krok [dB]",
+        "sweep_run": "Uruchom przemiatanie",
+        "sweep_running": "Symulacja {n} przebiegów...",
+        "sweep_stoi_axis": "STOI",
+        "sweep_snr_axis": "SNR kanału [dB]",
+        "sweep_out_snr_axis": "SNR wyjścia (est.) [dB]",
+        "sweep_current": "bieżące ustawienia",
+        "sweep_note": (
+            "Każdy punkt to jeden przebieg całego toru na wgranym nagraniu z wybranym "
+            "kanałem; parametry modulacji są wzięte z panelu bocznego "
+            "(dewiacja, głębokość AM, emfaza, LPF)."
+        ),
         # waveform
         "normalize_label": "Normalizuj każdy przebieg do swojego maksimum",
         "normalize_help": (

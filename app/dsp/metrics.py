@@ -36,3 +36,18 @@ def measure_output_snr(clean: np.ndarray, recovered: np.ndarray) -> float:
     sp = float(np.mean(estimated ** 2)) + 1e-20
     np_ = float(np.mean(noise ** 2)) + 1e-20
     return 10.0 * np.log10(sp / np_)
+
+
+def stoi_score(clean: np.ndarray, degraded: np.ndarray, sr: int) -> float:
+    """Short-Time Objective Intelligibility (Taal et al. 2011) in [0, 1].
+
+    Both signals are truncated to the common length; the DSP chain is zero-lag
+    (zero-phase filtering), so no alignment is needed. STOI resamples to 10 kHz
+    internally, so only the 0-5 kHz band matters (which is where voice lives).
+    """
+    from pystoi import stoi
+
+    n = min(len(clean), len(degraded))
+    if n < sr // 2:  # STOI needs at least ~0.5 s of signal
+        return float("nan")
+    return float(stoi(clean[:n], degraded[:n], sr, extended=False))

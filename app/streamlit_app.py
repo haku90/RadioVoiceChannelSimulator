@@ -11,7 +11,7 @@ import streamlit.components.v1 as components
 from scipy import signal as sps
 
 from app.dsp.channel import AWGNChannel, BANDS, MultipathChannel, mobility_doppler_hz
-from app.dsp.metrics import measure_output_snr, measure_signal_gain_db, signal_rms
+from app.dsp.metrics import measure_output_snr, measure_signal_gain_db, signal_rms, stoi_score
 from app.dsp.pipeline import Pipeline
 from app.dsp.receiver import AMDemodulator, FMDemodulator, SSBDemodulator
 from app.dsp.source import load_wav
@@ -191,29 +191,38 @@ with st.sidebar:
         squelch = 0.0
 
 
-def build_pipeline() -> Pipeline:
-    if mode in ("NFM", "WFM"):
-        tx = FMModulator(
-            freq_deviation_hz=freq_dev,
-            preemphasis_us=float(preemphasis_us),
-        )
+# Mode-specific TX/RX parameters, so the sweep can build any mode with the sidebar values
+_FM_DEV = {"NFM": NFM_DEFAULT_DEV_HZ, "WFM": WFM_DEFAULT_DEV_HZ}
+if mode in _FM_DEV:
+    _FM_DEV[mode] = freq_dev
+_AM_INDEX = am_index if mode == "AM" else 0.7
+_FM_PRE = float(preemphasis_us) if mode in ("NFM", "WFM") else 750.0
+_FM_DE = float(deemphasis_us) if mode in ("NFM", "WFM") else 750.0
+_FM_SQUELCH = float(squelch) if mode in ("NFM", "WFM") else 0.0
+
+
+def build_pipeline(mode_sel: str = None, snr_sel: float = None) -> Pipeline:
+    m = mode if mode_sel is None else mode_sel
+    snr = snr_db if snr_sel is None else snr_sel
+    if m in ("NFM", "WFM"):
+        tx = FMModulator(freq_deviation_hz=_FM_DEV[m], preemphasis_us=_FM_PRE)
         rx = FMDemodulator(
-            freq_deviation_hz=freq_dev,
+            freq_deviation_hz=_FM_DEV[m],
             audio_lpf_hz=audio_lpf,
-            deemphasis_us=float(deemphasis_us),
-            squelch_threshold=float(squelch),
+            deemphasis_us=_FM_DE,
+            squelch_threshold=_FM_SQUELCH,
         )
-    elif mode == "AM":
-        tx = AMModulator(modulation_index=am_index)
-        rx = AMDemodulator(modulation_index=am_index, audio_lpf_hz=audio_lpf)
-    elif mode == "SSB-USB":
+    elif m == "AM":
+        tx = AMModulator(modulation_index=_AM_INDEX)
+        rx = AMDemodulator(modulation_index=_AM_INDEX, audio_lpf_hz=audio_lpf)
+    elif m == "SSB-USB":
         tx = SSBModulator(sideband="USB")
         rx = SSBDemodulator(sideband="USB", audio_lpf_hz=audio_lpf)
-    elif mode == "SSB-LSB":
+    elif m == "SSB-LSB":
         tx = SSBModulator(sideband="LSB")
         rx = SSBDemodulator(sideband="LSB", audio_lpf_hz=audio_lpf)
     else:
-        raise ValueError(f"Unknown mode {mode}")
+        raise ValueError(f"Unknown mode {m}")
     return Pipeline(
         blocks=[
             tx,
@@ -224,18 +233,27 @@ def build_pipeline() -> Pipeline:
                 velocity_kmh=float(velocity_kmh),
                 seed=int(seed),
             ),
-            AWGNChannel(snr_db=snr_db, seed=int(seed)),
+            AWGNChannel(snr_db=snr, seed=int(seed)),
             rx,
         ]
     )
 
 
+SAMPLE_PATH = Path(__file__).parent / "assets" / "sample_pl.wav"
+
 uploaded = st.file_uploader(t("upload_wav", lang), type=["wav"])
-if uploaded is None:
+use_sample = st.checkbox(t("use_sample", lang), value=uploaded is None, key="use_sample")
+if uploaded is None and not use_sample:
     st.info(t("upload_hint", lang))
     st.stop()
 
-audio_in, sr = load_wav(uploaded)
+if uploaded is not None:
+    source = uploaded
+else:
+    source = SAMPLE_PATH.read_bytes()
+    st.caption(t("sample_caption", lang))
+
+audio_in, sr = load_wav(io.BytesIO(source) if isinstance(source, bytes) else source)
 duration = len(audio_in) / sr
 
 audio_out = build_pipeline().run(audio_in, sr)
@@ -246,7 +264,9 @@ rms_out = signal_rms(audio_out)
 signal_gain_db = measure_signal_gain_db(audio_in, audio_out)
 total_level_db = 20.0 * np.log10(rms_out / rms_in) if rms_in > 0 else 0.0
 
-c1, c2, c3, c4, c5, c6, c7 = st.columns(7)
+stoi_val = stoi_score(audio_in, audio_out, sr)
+
+c1, c2, c3, c4, c5, c6, c7, c8 = st.columns(8)
 c1.metric(t("mode", lang), mode)
 c2.metric(
     f"{band.name} / {t(f'scenario_{scenario_name}', lang)}",
@@ -261,11 +281,12 @@ c6.metric(
     help=t("signal_gain_help", lang, total=total_level_db),
 )
 c7.metric(t("output_snr", lang), f"{measure_output_snr(audio_in, audio_out):.1f} dB")
+c8.metric(t("stoi", lang), "–" if np.isnan(stoi_val) else f"{stoi_val:.2f}", help=t("stoi_help", lang))
 
 ca, cb = st.columns(2)
 with ca:
     st.caption(t("input_caption", lang))
-    st.audio(uploaded)
+    st.audio(uploaded if uploaded is not None else source, format="audio/wav")
 with cb:
     st.caption(t("output_caption", lang))
     out_buf = io.BytesIO()
@@ -281,8 +302,8 @@ with cb:
 
 DISPLAY_FMAX = max(4000.0, audio_lpf * 1.2)
 
-tab_wave, tab_fft, tab_spec = st.tabs(
-    [t("tab_waveform", lang), t("tab_fft", lang), t("tab_spectrogram", lang)]
+tab_wave, tab_fft, tab_spec, tab_sweep = st.tabs(
+    [t("tab_waveform", lang), t("tab_fft", lang), t("tab_spectrogram", lang), t("tab_sweep", lang)]
 )
 
 with tab_wave:
@@ -307,7 +328,7 @@ with tab_wave:
         height=400,
         legend=dict(orientation="h"),
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 with tab_fft:
     n_fft = int(2 ** np.ceil(np.log2(max(len(audio_in), len(audio_out)))))
@@ -328,7 +349,7 @@ with tab_fft:
         height=400,
         legend=dict(orientation="h"),
     )
-    st.plotly_chart(fig_fft, use_container_width=True)
+    st.plotly_chart(fig_fft, width="stretch")
 
 with tab_spec:
     nperseg = min(1024, max(256, len(audio_out) // 200))
@@ -351,4 +372,43 @@ with tab_spec:
         yaxis_title=t("frequency_hz", lang),
         height=400,
     )
-    st.plotly_chart(fig2, use_container_width=True)
+    st.plotly_chart(fig2, width="stretch")
+
+with tab_sweep:
+    st.caption(t("sweep_intro", lang))
+    sc1, sc2, sc3 = st.columns([2, 2, 1])
+    sweep_modes = sc1.multiselect(
+        t("sweep_modes", lang), MODES, default=[mode] + [m for m in ("NFM", "AM", "SSB-USB") if m != mode]
+    )
+    sweep_lo, sweep_hi = sc2.slider(t("sweep_range", lang), -20, 40, (-15, 30), step=5)
+    sweep_step = sc3.selectbox(t("sweep_step", lang), [2.5, 5.0], index=1)
+
+    if st.button(t("sweep_run", lang), type="primary") and sweep_modes:
+        snr_grid = np.arange(sweep_lo, sweep_hi + 1e-9, sweep_step)
+        n_runs = len(snr_grid) * len(sweep_modes)
+        prog = st.progress(0.0, text=t("sweep_running", lang, n=n_runs))
+        rows = []
+        done = 0
+        for m in sweep_modes:
+            for s_db in snr_grid:
+                y = build_pipeline(mode_sel=m, snr_sel=float(s_db)).run(audio_in, sr)
+                rows.append((m, float(s_db), stoi_score(audio_in, y, sr), measure_output_snr(audio_in, y)))
+                done += 1
+                prog.progress(done / n_runs, text=t("sweep_running", lang, n=n_runs))
+        prog.empty()
+
+        fig_s = go.Figure()
+        fig_o = go.Figure()
+        for m in sweep_modes:
+            pts = [r for r in rows if r[0] == m]
+            label = m + (f" ({t('sweep_current', lang)})" if m == mode else "")
+            fig_s.add_trace(go.Scatter(x=[r[1] for r in pts], y=[r[2] for r in pts], name=label, mode="lines+markers"))
+            fig_o.add_trace(go.Scatter(x=[r[1] for r in pts], y=[r[3] for r in pts], name=label, mode="lines+markers"))
+        fig_s.add_vline(x=snr_db, line_dash="dot", line_color="gray")
+        fig_s.update_layout(xaxis_title=t("sweep_snr_axis", lang), yaxis_title=t("sweep_stoi_axis", lang),
+                            yaxis=dict(range=[0, 1]), height=400, legend=dict(orientation="h"))
+        fig_o.update_layout(xaxis_title=t("sweep_snr_axis", lang), yaxis_title=t("sweep_out_snr_axis", lang),
+                            height=400, legend=dict(orientation="h"))
+        st.plotly_chart(fig_s, width="stretch")
+        st.plotly_chart(fig_o, width="stretch")
+        st.caption(t("sweep_note", lang))

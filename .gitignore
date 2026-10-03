@@ -9,3 +9,4 @@ venv/
 .ruff_cache/
 *.wav
 !samples/**/*.wav
+!app/assets/sample_pl.wav
